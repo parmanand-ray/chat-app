@@ -1,9 +1,10 @@
 import { configureStore } from "@reduxjs/toolkit";
-import userSlice from "./userSlice";
-import messageSlice from "./messageSlice"
+import userReducer from "./userSlice";
+import messageReducer from "./messageSlice";
+
 export const store = configureStore({
   reducer: {
-    user: userSlice,
-    message:messageSlice
+    user: userReducer,
+    message: messageReducer,
   },
 });

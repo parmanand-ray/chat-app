@@ -10,8 +10,8 @@ import {
 
 const adminRouter = express.Router();
 
+// Pehle login check, phir admin role check
 adminRouter.use(isAuth, isAdmin);
-
 adminRouter.get("/users", getAllUsersAdmin);
 adminRouter.put("/users/:id", upload.single("image"), updateUserAdmin);
 adminRouter.delete("/users/:id", deleteUserAdmin);

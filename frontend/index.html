@@ -2,35 +2,33 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-    <title>Talko - Real-Time Chat App</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Talko — Real-Time Chat</title>
     <meta
       name="description"
-      content="Talko is a real-time chat application built with the MERN stack and Socket.IO for instant messaging."
+      content="Talko is a fast, modern real-time chat app with typing indicators, read receipts, reactions and replies."
     />
-
-    <meta
-      name="keywords"
-      content="Talko, chat app, real-time chat app, MERN chat app, Socket.IO chat, messaging app"
-    />
-
     <meta name="author" content="Parmanand Ray" />
-
-    <meta property="og:title" content="Talko - Real-Time Chat App" />
+    <meta property="og:title" content="Talko — Real-Time Chat" />
     <meta
       property="og:description"
-      content="A modern real-time chat app built using MongoDB, Express.js, React, Node.js, and Socket.IO."
+      content="A modern real-time chat app built with MongoDB, Express, React, Node.js and Socket.IO."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/preview.png" />
-
-    <meta name="theme-color" content="#111827" />
+    <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Page paint hone se pehle hi theme laga do, taaki white flash na dikhe
+      (function () {
+        try {
+          var saved = localStorage.getItem("talko-theme");
+          var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (dark) document.documentElement.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
   </head>
-
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>

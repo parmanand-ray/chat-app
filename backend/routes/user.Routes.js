@@ -1,16 +1,14 @@
 import express from "express";
-import {
-  editProfile,
-  getAllUser,
-  getCurrentUser,
-} from "../controllers/user.controllers.js";
+import { editProfile, getAllUser, getCurrentUser } from "../controllers/user.controllers.js";
 import isAuth from "../middlewares/isAuth.js";
 import { upload } from "../middlewares/multer.js";
 
 const userRouter = express.Router();
 
-userRouter.get("/current", isAuth, getCurrentUser);
-userRouter.get("/all-users", isAuth, getAllUser);
-userRouter.put("/profile", isAuth, upload.single("image"), editProfile);
+// Saare routes login ke baad hi
+userRouter.use(isAuth);
+userRouter.get("/current", getCurrentUser);
+userRouter.get("/all-users", getAllUser);
+userRouter.put("/profile", upload.single("image"), editProfile);
 
 export default userRouter;

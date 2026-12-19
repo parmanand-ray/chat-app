@@ -1,300 +1,237 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { FaCamera, FaLongArrowAltRight, FaLongArrowAltLeft } from "react-icons/fa";
-import { Link, useNavigate } from "react-router-dom";
-import { serverUrl } from "../main";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
-import axios from "axios";
+import {
+  IoArrowBack,
+  IoCameraOutline,
+  IoLogOutOutline,
+  IoMoonOutline,
+  IoSunnyOutline,
+  IoTrashOutline,
+} from "react-icons/io5";
+import Avatar from "../components/ui/Avatar";
+import Field from "../components/ui/Field";
+import Button from "../components/ui/Button";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import api, { errorMessage } from "../lib/api";
+import { useTheme } from "../lib/useTheme";
+import useLogout from "../hooks/useLogout";
 import { setUserData } from "../redux/userSlice";
 
-const Profile = () => {
-  const [isLoading, setIsLoading] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+const BIO_MAX = 160;
 
-  const { userData } = useSelector((state) => state.user);
-
-  const profileImg = userData?.image || "/no-image.jpg";
+// Profile & settings: naam, bio, avatar edit + theme + logout
+export default function Profile() {
+  const dispatch = useDispatch();
+  const { userData, features } = useSelector((s) => s.user);
+  const { theme, setTheme } = useTheme();
+  const { logout, loggingOut } = useLogout();
 
   const [name, setName] = useState(userData?.name || "");
-  const [image, setImage] = useState(null);
-  const [preview, setPreview] = useState(profileImg);
+  const [bio, setBio] = useState(userData?.bio || "");
+  const [file, setFile] = useState(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const fileRef = useRef(null);
 
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
 
-  useEffect(() => {
-    setName(userData?.name || "");
-    setPreview(userData?.image || "/no-image.jpg");
-  }, [userData]);
+  const dirty =
+    name.trim() !== (userData?.name || "") || bio.trim() !== (userData?.bio || "") || Boolean(file) || removeImage;
 
-  const handleLogout = async () => {
-    try {
-      const verify = confirm("You want to logout?");
-      if (!verify) return;
-
-      setIsLoggingOut(true);
-
-      const result = await axios.get(`${serverUrl}/api/auth/logout`, {
-        withCredentials: true,
-      });
-
-      if (result.data.status) {
-        dispatch(setUserData(null));
-        toast.success("Logout Successful");
-        navigate("/login");
-      } else {
-        toast.error(result.data.message || "Logout failed");
-      }
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message || error.message || "Logout failed"
-      );
-      console.log(error);
-    } finally {
-      setIsLoggingOut(false);
-    }
+  const pickFile = (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return toast.error("Please choose an image");
+    if (f.size > features.maxImageMb * 1024 * 1024) return toast.error(`Image must be under ${features.maxImageMb}MB`);
+    setFile(f);
+    setRemoveImage(false);
   };
 
-  const handleUpdate = async (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-
-    if (!name.trim()) {
-      toast.error("Name is required");
-      return;
-    }
-
+    if (!dirty) return;
+    setSaving(true);
     try {
-      setIsLoading(true);
-
-      const formData = new FormData();
-      formData.append("name", name.trim());
-
-      if (image) {
-        formData.append("image", image);
-      }
-
-      const { data } = await axios.put(
-        `${serverUrl}/api/user/profile`,
-        formData,
-        {
-          withCredentials: true,
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-
-      if (data.status) {
-        dispatch(setUserData(data.user));
-        setImage(null);
-        toast.success(data.message || "Profile updated successfully");
-      } else {
-        toast.error(data.message || "Profile update failed");
-      }
+      const form = new FormData();
+      form.append("name", name.trim());
+      form.append("bio", bio.trim());
+      if (file) form.append("image", file);
+      if (removeImage) form.append("removeImage", "true");
+      const { data } = await api.put("/api/user/profile", form);
+      dispatch(setUserData(data.user));
+      setFile(null);
+      setRemoveImage(false);
+      toast.success("Profile updated");
     } catch (error) {
-      toast.error(
-        error.response?.data?.message ||
-          error.message ||
-          "Profile update failed"
-      );
-      console.log(error);
+      toast.error(errorMessage(error, "Couldn't update profile"));
     } finally {
-      setIsLoading(false);
+      setSaving(false);
     }
   };
+
+  // Avatar preview: nayi file > remove > current
+  const avatarSrc = preview || (removeImage ? "" : userData?.image || "");
 
   return (
-    <div className="relative min-h-[100dvh] w-full overflow-hidden bg-gray-100 flex items-center justify-center px-4 py-24">
-      {/* Top Background */}
-      <div className="absolute top-0 left-0 w-full h-[260px] bg-[#292b2a] rounded-b-[45px] shadow-lg" />
-
-      {/* Top Actions */}
-      <div className="fixed top-4 left-4 right-4 z-50 flex items-center justify-between gap-3">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md border border-white/10 transition hover:bg-white/20"
-        >
-          <FaLongArrowAltLeft size={18} />
-          <span className="hidden xs:inline">Go Home</span>
-          <span className="xs:hidden">Back</span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={isLoggingOut}
-          className={`
-            inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white shadow-md transition
-            ${
-              isLoggingOut
-                ? "bg-red-300 cursor-not-allowed"
-                : "bg-red-500 hover:bg-red-600"
-            }
-          `}
-        >
-          <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
-          {!isLoggingOut && <FaLongArrowAltRight size={18} />}
-        </button>
-      </div>
-
-      {/* Profile Card */}
-      <form
-        onSubmit={handleUpdate}
-        encType="multipart/form-data"
-        className="
-          relative z-10 w-full max-w-[430px]
-          bg-white rounded-[32px] shadow-2xl
-          px-5 sm:px-7 pt-8 pb-7
-          flex flex-col items-center
-        "
-      >
-        {/* Title */}
-        <div className="text-center mb-6">
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-green-400 to-cyan-400 text-transparent bg-clip-text">
-            Profile
-          </h1>
-          <p className="text-gray-500 text-sm mt-1">
-            Manage your personal information
-          </p>
+    <div className="min-h-dvh bg-bg">
+      <header className="sticky top-0 z-10 bg-bg/80 backdrop-blur border-b border-line">
+        <div className="max-w-2xl mx-auto h-16 px-4 flex items-center gap-3">
+          <Link
+            to="/"
+            aria-label="Back to chats"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-muted hover:text-fg hover:bg-surface-2"
+          >
+            <IoArrowBack size={21} />
+          </Link>
+          <h1 className="text-lg font-semibold text-fg">Profile & settings</h1>
         </div>
+      </header>
 
-        {/* Image */}
-        <div className="relative mb-7">
-          <div className="relative w-[155px] h-[155px] sm:w-[180px] sm:h-[180px] rounded-full p-1 bg-gradient-to-r from-green-400 to-cyan-400 shadow-xl">
-            <div className="w-full h-full rounded-full overflow-hidden bg-gray-200 border-4 border-white">
-              <img
-                src={preview}
-                alt="profile"
-                className="w-full h-full object-cover"
-              />
+      <main className="max-w-2xl mx-auto px-4 py-6 sm:py-10 space-y-6">
+        {/* Profile card */}
+        <form onSubmit={handleSave} className="rounded-3xl bg-surface border border-line p-5 sm:p-8 shadow-sm">
+          <div className="flex flex-col sm:flex-row items-center gap-5">
+            <div className="relative">
+              <Avatar user={userData} src={avatarSrc} size="2xl" />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={!features.imageUpload}
+                aria-label="Change profile photo"
+                title={features.imageUpload ? "Change photo" : "Photo upload isn't set up on this server"}
+                className="absolute bottom-0 right-0 w-10 h-10 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg ring-4 ring-surface hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <IoCameraOutline size={19} />
+              </button>
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
+            </div>
+            <div className="text-center sm:text-left min-w-0">
+              <p className="text-xl font-semibold text-fg truncate">{name.trim() || userData?.username}</p>
+              <p className="text-sm text-muted truncate">@{userData?.username}</p>
+              {!features.imageUpload ? (
+                <p className="mt-2 text-xs text-muted">Photo upload is disabled on this server.</p>
+              ) : (
+                (userData?.image || file) &&
+                !removeImage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFile(null);
+                      setRemoveImage(true);
+                    }}
+                    className="mt-2 text-xs font-medium text-danger inline-flex items-center gap-1 hover:underline"
+                  >
+                    <IoTrashOutline /> Remove photo
+                  </button>
+                )
+              )}
             </div>
           </div>
 
-          <label
-            htmlFor="profileImage"
-            className="absolute bottom-3 right-2 w-12 h-12 rounded-full bg-[#00dcb8] hover:bg-[#00c4a4] text-white flex items-center justify-center shadow-lg transition cursor-pointer border-4 border-white"
-          >
-            <FaCamera size={18} />
-          </label>
-
-          <input
-            type="file"
-            id="profileImage"
-            name="image"
-            accept="image/*"
-            onChange={(e) => {
-              const file = e.target.files[0];
-
-              if (file) {
-                setImage(file);
-                setPreview(URL.createObjectURL(file));
-              }
-            }}
-            className="hidden"
-          />
-        </div>
-
-        {/* User Data */}
-        <div className="w-full space-y-4">
-          <div className="space-y-2">
-            <label
-              htmlFor="name"
-              className="block text-sm font-bold text-gray-700"
-            >
-              Name
-            </label>
-
-            <input
-              type="text"
-              name="name"
-              id="name"
+          <div className="mt-8 grid gap-5">
+            <Field
+              label="Display name"
               value={name}
+              maxLength={50}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Enter your name"
-              className="
-                w-full h-[52px] rounded-2xl bg-gray-100
-                border-2 border-transparent
-                focus:border-[#00dcb8] focus:bg-white
-                outline-none px-5 text-gray-800
-                placeholder:text-gray-400 transition
-              "
+              placeholder="Your full name"
+              hint="Shown to people you chat with."
             />
+            <div>
+              <label htmlFor="bio" className="block text-sm font-medium text-fg mb-1.5">
+                About
+              </label>
+              <textarea
+                id="bio"
+                value={bio}
+                maxLength={BIO_MAX}
+                rows={3}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="A few words about you"
+                className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[15px] text-fg outline-none resize-none focus:border-accent focus:ring-4 focus:ring-[var(--accent-soft)] placeholder:text-muted/70"
+              />
+              <p className="mt-1 text-xs text-muted text-right">
+                {bio.length}/{BIO_MAX}
+              </p>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-5">
+              <Field label="Username" value={userData?.username || ""} readOnly disabled />
+              <Field label="Email" value={userData?.email || ""} readOnly disabled />
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <label
-              htmlFor="username"
-              className="block text-sm font-bold text-gray-700"
+          <div className="mt-8 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!dirty || saving}
+              onClick={() => {
+                setName(userData?.name || "");
+                setBio(userData?.bio || "");
+                setFile(null);
+                setRemoveImage(false);
+              }}
             >
-              Username
-            </label>
-
-            <input
-              type="text"
-              name="username"
-              id="username"
-              value={userData?.username || ""}
-              readOnly
-              placeholder="Username"
-              className="
-                w-full h-[52px] rounded-2xl bg-gray-100
-                border-2 border-transparent
-                outline-none px-5 text-gray-400 cursor-not-allowed
-              "
-            />
+              Discard
+            </Button>
+            <Button type="submit" loading={saving} disabled={!dirty}>
+              Save changes
+            </Button>
           </div>
+        </form>
 
-          <div className="space-y-2">
-            <label
-              htmlFor="email"
-              className="block text-sm font-bold text-gray-700"
-            >
-              Email Address
-            </label>
-
-            <input
-              type="email"
-              name="email"
-              id="email"
-              value={userData?.email || ""}
-              readOnly
-              placeholder="Email address"
-              className="
-                w-full h-[52px] rounded-2xl bg-gray-100
-                border-2 border-transparent
-                outline-none px-5 text-gray-400 cursor-not-allowed
-              "
-            />
+        {/* Appearance */}
+        <section className="rounded-3xl bg-surface border border-line p-5 sm:p-8 shadow-sm">
+          <h2 className="font-semibold text-fg">Appearance</h2>
+          <p className="text-sm text-muted mt-1">Choose how Talko looks on this device.</p>
+          <div className="mt-4 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Theme">
+            {[
+              ["light", "Light", IoSunnyOutline],
+              ["dark", "Dark", IoMoonOutline],
+            ].map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={theme === key}
+                onClick={() => setTheme(key)}
+                className={`h-14 rounded-2xl border-2 flex items-center justify-center gap-2 font-medium transition ${
+                  theme === key ? "border-accent bg-accent-soft text-accent-text" : "border-line text-fg hover:bg-surface-2"
+                }`}
+              >
+                <Icon size={19} /> {label}
+              </button>
+            ))}
           </div>
-        </div>
+        </section>
 
-        {/* Save Button */}
-        <button
-          disabled={isLoading || !name.trim()}
-          type="submit"
-          className={`
-            mt-7 w-full h-[52px] rounded-2xl font-bold text-white shadow-lg
-            flex items-center justify-center transition
-            ${
-              isLoading || !name.trim()
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-[#00dcb8] hover:bg-[#00c4a4] active:scale-[0.98]"
-            }
-          `}
-        >
-          {isLoading ? (
-            <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-          ) : (
-            "Save Changes"
-          )}
-        </button>
+        {/* Account */}
+        <section className="rounded-3xl bg-surface border border-line p-5 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-semibold text-fg">Log out</h2>
+            <p className="text-sm text-muted mt-1">End your session on this device.</p>
+          </div>
+          <Button variant="secondary" onClick={() => setConfirmLogout(true)} className="!text-danger">
+            <IoLogOutOutline size={18} /> Log out
+          </Button>
+        </section>
+      </main>
 
-        <p className="mt-5 text-center text-xs sm:text-sm text-gray-500">
-          Your personal information stays private and secure.
-        </p>
-      </form>
+      <ConfirmDialog
+        open={confirmLogout}
+        title="Log out?"
+        message="You'll need to log in again to see your messages."
+        confirmText="Log out"
+        danger
+        loading={loggingOut}
+        onConfirm={logout}
+        onClose={() => setConfirmLogout(false)}
+      />
     </div>
   );
-};
-
-export default Profile;
+}

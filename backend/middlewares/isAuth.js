@@ -1,22 +1,21 @@
 import jwt from "jsonwebtoken";
 
- const isAuth = async (req, res, next) => {
-  try {
-    let token = req.cookies.token;
-    if (!token) {
-      return res
-        .status(400)
-        .json({ status: false, message: "Token Not Found" });
-    }
+// Har protected route pe cookie wala JWT verify karo aur req.userId set karo
+const isAuth = (req, res, next) => {
+  const token = req.cookies?.token;
+  if (!token) {
+    return res.status(401).json({ status: false, message: "Please login first" });
+  }
 
-    let verifyToken = jwt.verify(token, process.env.JWT_SECRET_KEY);
-    req.userId = verifyToken.userId;
+  try {
+    const { userId } = jwt.verify(token, process.env.JWT_SECRET_KEY);
+    req.userId = String(userId);
     next();
-  } catch (error) {
-    return res.status(401).json({
-      success: false,
-      message: `Token Error ${error.message}`,
-    });
+  } catch {
+    return res
+      .status(401)
+      .json({ status: false, message: "Session expired, please login again" });
   }
 };
+
 export default isAuth;

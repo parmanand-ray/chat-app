@@ -1,27 +1,19 @@
 import multer from "multer";
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, "./uploads");
-  },
-  filename: (req, file, cb) => {
-    cb(null, file.originalname);
-  },
-});
+// Files memory me rakho (disk pe nahi) — seedha Cloudinary pe stream hongi.
+// Isse filename clash / path traversal jaisi problems khatam.
+export const MAX_IMAGE_MB = 5;
+const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
 
 const fileFilter = (req, file, cb) => {
-  const allowTypes = ["image/jpg", "image/jpeg", "image/png", "image/webp"];
-  if (allowTypes.includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    cb(new Error("Only jpg, jpeg, webp, png  files are allowed"));
-  }
+  if (ALLOWED_TYPES.includes(file.mimetype)) return cb(null, true);
+  const err = new Error("Only JPG, PNG, WEBP or GIF images are allowed");
+  err.status = 400;
+  cb(err);
 };
 
 export const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   fileFilter,
-  limits: {
-    fileSize: 2 * 1024 * 1024,
-  },
+  limits: { fileSize: MAX_IMAGE_MB * 1024 * 1024, files: 1 },
 });
