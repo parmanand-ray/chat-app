@@ -89,7 +89,7 @@ app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     const message =
       err.code === "LIMIT_FILE_SIZE"
-        ? `Image ${MAX_IMAGE_MB}MB se chhoti honi chahiye`
+        ? `Image must be smaller than ${MAX_IMAGE_MB}MB`
         : "Invalid file upload";
     return res.status(400).json({ status: false, message });
   }

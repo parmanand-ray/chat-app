@@ -23,7 +23,7 @@ export const signUp = async (req, res, next) => {
     if (!USERNAME_RE.test(username)) {
       return res.status(400).json({
         status: false,
-        message: "Username 3-20 characters ka ho: letters, numbers, _ or . only",
+        message: "Username must be 3–20 characters: letters, numbers, _ or . only",
       });
     }
     if (!EMAIL_RE.test(email)) {

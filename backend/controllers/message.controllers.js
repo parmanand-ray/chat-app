@@ -39,7 +39,7 @@ export const sendMessage = async (req, res, next) => {
     if (text.length > MAX_LENGTH) {
       return res
         .status(400)
-        .json({ status: false, message: `Message max ${MAX_LENGTH} characters ka ho sakta hai` });
+        .json({ status: false, message: `Message can be at most ${MAX_LENGTH} characters` });
     }
     if (!(await User.exists({ _id: receiver }))) {
       return res.status(404).json({ status: false, message: "User not found" });
